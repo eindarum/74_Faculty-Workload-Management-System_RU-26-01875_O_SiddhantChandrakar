@@ -1,6 +1,116 @@
 import pandas as pd
 
+FILE_NAME = "workload.csv"import tkinter as tk
+from tkinter import messagebox
+import pandas as pd
+
 FILE_NAME = "workload.csv"
+WEEKLY_LIMIT = 16
+
+
+def load_data():
+    try:
+        return pd.read_csv(FILE_NAME)
+    except FileNotFoundError:
+        messagebox.showerror("Error", f"'{FILE_NAME}' not found in this folder.")
+        return None
+
+
+def get_totals(df):
+    return df.groupby("Faculty", sort=False)["Hours"].sum().to_dict()
+
+
+def show_summary():
+    output.delete("1.0", tk.END)
+    for fac, hrs in get_totals(df).items():
+        if hrs > WEEKLY_LIMIT:
+            output.insert(tk.END, f"{fac} : {hrs} hours - OVERLOADED by {hrs - WEEKLY_LIMIT} hours\n")
+        else:
+            output.insert(tk.END, f"{fac} : {hrs} hours ({WEEKLY_LIMIT - hrs} free)\n")
+
+
+def assign_subject():
+    global df
+    fac = faculty_entry.get().strip()
+    sub = subject_entry.get().strip()
+    try:
+        hrs = int(hours_entry.get().strip())
+        if hrs <= 0:
+            raise ValueError
+    except ValueError:
+        messagebox.showwarning("Invalid Input", "Hours must be a positive whole number.")
+        return
+
+    new_total = get_totals(df).get(fac, 0) + hrs
+    if new_total > WEEKLY_LIMIT:
+        messagebox.showwarning("Limit Exceeded", f"Cannot assign: {fac} would have {new_total} hours, exceeding the {WEEKLY_LIMIT}-hour limit.")
+        return
+
+    new_row = pd.DataFrame([{"Faculty": fac, "Subject": sub, "Hours": hrs}])
+    df = pd.concat([df, new_row], ignore_index=True)
+    df.to_csv(FILE_NAME, index=False)
+
+    status = "limit reached" if new_total == WEEKLY_LIMIT else f"{WEEKLY_LIMIT - new_total} free"
+    messagebox.showinfo("Success", f"Assigned. {fac} now has {new_total} hours ({status}).")
+    show_summary()
+
+
+def find_faculty():
+    try:
+        needed = int(hours_entry.get().strip())
+        if needed <= 0:
+            raise ValueError
+    except ValueError:
+        messagebox.showwarning("Invalid Input", "Enter a positive whole number in Hours.")
+        return
+
+    output.delete("1.0", tk.END)
+    output.insert(tk.END, f"Faculty available for {needed} hours:\n")
+    found = False
+    for fac, hrs in get_totals(df).items():
+        free = WEEKLY_LIMIT - hrs
+        if free >= needed:
+            output.insert(tk.END, f"{fac} : {free} hours free\n")
+            found = True
+    if not found:
+        output.insert(tk.END, "None available.\n")
+
+
+# --- UI Setup ---
+root = tk.Tk()
+root.title("Faculty Workload Management System")
+root.geometry("460x360")
+
+df = load_data()
+if df is None:
+    root.destroy()
+    exit()
+
+# Inputs
+tk.Label(root, text="Faculty:").grid(row=0, column=0, padx=10, pady=5, sticky="e")
+faculty_entry = tk.Entry(root, width=28)
+faculty_entry.grid(row=0, column=1, columnspan=2, pady=5)
+
+tk.Label(root, text="Subject:").grid(row=1, column=0, padx=10, pady=5, sticky="e")
+subject_entry = tk.Entry(root, width=28)
+subject_entry.grid(row=1, column=1, columnspan=2, pady=5)
+
+tk.Label(root, text="Hours (Assign / Search):").grid(row=2, column=0, padx=10, pady=5, sticky="e")
+hours_entry = tk.Entry(root, width=28)
+hours_entry.grid(row=2, column=1, columnspan=2, pady=5)
+
+# Buttons
+tk.Button(root, text="Show Summary", command=show_summary).grid(row=3, column=0, pady=10)
+tk.Button(root, text="Assign Subject", command=assign_subject).grid(row=3, column=1, pady=10)
+tk.Button(root, text="Find Available", command=find_faculty).grid(row=3, column=2, pady=10)
+
+# Output Box
+output = tk.Text(root, height=10, width=52)
+output.grid(row=4, column=0, columnspan=3, padx=10, pady=5)
+
+show_summary()
+root.mainloop()
+
 WEEKLY_LIMIT = 16
 
 
